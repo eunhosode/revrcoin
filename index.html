@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>주식 시장 시뮬레이션</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: "맑은 고딕", Arial, sans-serif;
+      background: #05070b;
+      color: #f2f5f8;
+    }
+
+    h1 { margin: 0 0 8px; text-align: center; }
+    .description { margin-bottom: 24px; text-align: center; color: #98a6b5; }
+
+    .dashboard {
+      width: min(100%, 1420px);
+      margin: 0 auto;
+    }
+
+    .market-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 280px;
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .card {
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid #273241;
+      background: #10151d;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+    }
+
+    .main-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .main-heading { flex: 1; text-align: center; }
+    .stock-title { margin: 0 0 5px; font-size: 27px; }
+    .stock-category { margin-bottom: 7px; color: #94a3b3; font-size: 14px; }
+    .stock-dot { display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 50%; background: #777; }
+    .stock-dot.up { background: #d93025; }
+    .stock-dot.down { background: #1967d2; }
+    .stock-price { font-size: 24px; font-weight: 700; }
+    .stock-change { margin-top: 4px; font-size: 15px; }
+    .chart-wrap { position: relative; width: 100%; height: 390px; }
+    .stock-chart { width: 100%; height: 100%; }
+
+    .arrow-button {
+      flex: 0 0 46px;
+      width: 46px;
+      height: 46px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      border: 1px solid #354355;
+      background: #1c2531;
+      color: #e8edf3;
+      cursor: pointer;
+      font-size: 32px;
+      line-height: 1;
+    }
+    .arrow-button:hover { background: #2b394a; }
+
+    .other-stocks {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .other-title { margin: 0 0 2px; font-size: 18px; }
+    .mini-stock {
+      flex: 1;
+      width: 100%;
+      padding: 16px;
+      border: 2px solid transparent;
+      border-radius: 10px;
+      background: #10151d;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+      color: #f2f5f8;
+      cursor: pointer;
+      text-align: left;
+    }
+    .mini-stock:hover { border-color: #526984; background: #171e28; transform: translateY(-1px); }
+    .mini-name { margin-bottom: 9px; font-size: 17px; font-weight: 700; }
+    .mini-category { margin: -5px 0 8px; color: #94a3b3; font-size: 12px; }
+    .mini-price { font-size: 18px; font-weight: 700; }
+    .mini-change { margin-top: 4px; font-size: 13px; }
+    .up { color: #d93025; }
+    .down { color: #1967d2; }
+    .same { color: #a8b2bf; }
+
+    .controls { display: flex; justify-content: center; gap: 10px; margin-top: 20px; }
+    .toggle-button {
+      padding: 10px 22px;
+      border: 0;
+      border-radius: 7px;
+      background: #0366d6;
+      color: #fff;
+      cursor: pointer;
+      font-size: 15px;
+    }
+    .toggle-button:hover { background: #024ea2; }
+
+    .news-button, .close-news-button {
+      padding: 10px 22px;
+      border: 0;
+      border-radius: 7px;
+      background: #e83e8c;
+      color: #fff;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .news-button:hover, .close-news-button:hover { background: #c72f75; }
+
+    .news-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(0, 0, 0, 0.76);
+    }
+    .news-overlay[hidden] { display: none; }
+    .breaking-news {
+      width: min(100%, 520px);
+      padding: 28px;
+      border: 2px solid #ff6fab;
+      border-radius: 14px;
+      background: #111820;
+      box-shadow: 0 0 35px rgba(255, 105, 171, 0.38);
+      text-align: center;
+    }
+    .breaking-label {
+      display: inline-block;
+      margin-bottom: 14px;
+      padding: 6px 14px;
+      border-radius: 5px;
+      background: #e83e8c;
+      color: #fff;
+      font-size: 22px;
+      font-weight: 900;
+    }
+    .news-headline { margin: 0 0 12px; font-size: 27px; }
+    .news-effect { margin: 0 0 22px; color: #c6d0db; font-size: 18px; white-space: pre-line; }
+
+    .stock-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .stock-content-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 250px;
+      gap: 18px;
+      align-items: start;
+    }
+    .ranking-panel {
+      padding: 16px;
+      border: 1px solid #273241;
+      border-radius: 12px;
+      background: #10151d;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+    }
+    .ranking-title { margin: 0 0 14px; font-size: 20px; text-align: center; }
+    .ranking-list { margin: 0; padding-left: 30px; }
+    .ranking-list li {
+      padding: 8px 2px;
+      border-bottom: 1px solid #273241;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .ranking-list li:last-child { border-bottom: 0; }
+    .ranking-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .prediction-controls { display: flex; align-items: center; gap: 3px; }
+    .prediction-button {
+      width: 27px;
+      height: 27px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      cursor: pointer;
+      font-size: 15px;
+      line-height: 1;
+    }
+    .prediction-button:disabled { cursor: default; opacity: 0.65; }
+    .prediction-button.up { color: #e34b42; }
+    .prediction-button.down { color: #4285f4; }
+    .prediction-button.up.active { border-color: #e34b42; background: rgba(227, 75, 66, 0.18); }
+    .prediction-button.down.active { border-color: #4285f4; background: rgba(66, 133, 244, 0.18); }
+    .prediction-result { min-width: 30px; font-size: 11px; text-align: center; }
+    .prediction-result.correct { color: #61d095; }
+    .prediction-result.wrong { color: #ff7b72; }
+    .round-status {
+      margin: 20px 0 0;
+      padding: 12px 8px;
+      border-top: 1px solid #354355;
+      color: #c6d0db;
+      font-size: 13px;
+      line-height: 1.5;
+      text-align: center;
+    }
+    .stock-panel {
+      min-width: 0;
+      padding: 14px;
+      border: 2px solid transparent;
+      border-radius: 12px;
+      background: #10151d;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+      color: #f2f5f8;
+      cursor: pointer;
+    }
+    .stock-panel:hover { border-color: #526984; }
+    .stock-panel.selected { border-color: #e83e8c; }
+    .panel-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .panel-name { margin: 0 0 4px; font-size: 19px; }
+    .panel-category { color: #94a3b3; font-size: 12px; }
+    .panel-price { text-align: right; font-size: 17px; font-weight: 700; }
+    .panel-change { margin-top: 3px; text-align: right; font-size: 12px; }
+    .panel-chart-wrap { width: 100%; height: 170px; }
+    .panel-chart { width: 100%; height: 100%; }
+
+    @media (max-width: 900px) {
+      .stock-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stock-content-layout { grid-template-columns: 1fr; }
+      .ranking-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 24px; }
+    }
+
+    @media (max-width: 760px) {
+      body { padding: 16px; }
+      .card { padding: 14px; }
+      .market-layout { grid-template-columns: 1fr; }
+      .other-stocks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .other-title { grid-column: 1 / -1; }
+      .chart-wrap { height: 300px; }
+      .arrow-button { flex-basis: 40px; width: 40px; height: 40px; }
+    }
+
+    @media (max-width: 560px) {
+      .stock-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <h1>주식 시장 시뮬레이션</h1>
+
+  <main class="dashboard">
+    <div class="stock-content-layout">
+      <section class="stock-grid" id="stock-grid" aria-label="전체 주식 그래프"></section>
+      <aside class="ranking-panel" aria-labelledby="ranking-title">
+        <h2 class="ranking-title" id="ranking-title">랭킹</h2>
+        <ol class="ranking-list" id="ranking-list"></ol>
+        <p class="round-status" id="round-status">상승·하락을 예측한 뒤 플레이를 누르세요.</p>
+      </aside>
+    </div>
+
+    <div class="controls">
+      <button class="toggle-button" id="toggle" type="button">플레이</button>
+      <button class="news-button" id="news-button" type="button">뉴스</button>
+    </div>
+  </main>
+
+  <div class="news-overlay" id="news-overlay" hidden>
+    <article class="breaking-news" role="alertdialog" aria-modal="true" aria-labelledby="news-headline">
+      <div class="breaking-label">특보!</div>
+      <h2 class="news-headline" id="news-headline"></h2>
+      <p class="news-effect" id="news-effect"></p>
+      <button class="close-news-button" id="close-news" type="button">확인</button>
+    </article>
+  </div>
+
+  <script>
+
+    const stocks = [
+      createStock('건유', '게임'),
+      createStock('은호', '반도체'),
+      createStock('지호', '제약'),
+      createStock('승현', '로봇'),
+      createStock('유노', '엔터테인먼트'),
+      createStock('대원', '은박지'),
+      createStock('명진', '라마'),
+      createStock('태윤', 'AI'),
+      createStock('이안', '방산'),
+    ];
+
+    const newsChains = [
+      {
+        first: { headline: `반도체 호황`, impacts: { '반도체': 0.25 } },
+        followUp: {
+          headline: `최은호 반도체 회장, '회계 부정' 혐의로 구속`,
+          impacts: { '반도체': -0.45}
+        }
+      },
+      {
+        first: { headline: `강유노의 새로운 앨범 발매`, impacts: { '엔터테인먼트': 0.15 } },
+        followUp: {
+          headline: `강유노 대선 기간 중 파란 옷 입어 논란`,
+          impacts: { '엔터테인먼트': -0.25 }
+        }
+      },
+      {
+        first: { headline: `새로운 로봇 개발`, impacts: { '로봇': 0.15 } },
+        followUp: {
+          headline: `이승현 회사의 로봇의 반란`,
+          impacts: { '로봇': -0.40 }
+        }
+      },
+      {
+        first: { headline: `새로운 게임 발매`, impacts: { '게임': 0.10 } },
+        followUp: {
+          headline: `김건유 회사의 게임 확률 조작 발견`,
+          impacts: { '게임': -0.25 }
+        }
+      },
+      {
+        first: { headline: `새로운 감기약 개발`, impacts: { '제약': 0.10 } },
+        followUp: {
+          headline: `박지호 회사의 새로 나온 감기약 탈모 효과가 있는 것으로 알려져.`,
+          impacts: { '제약': -0.25 }
+        }
+      },
+      {
+        first: { headline: `라마 다큐멘터리가 흥행`, impacts: { '라마': 0.10 } },
+        followUp: {
+          headline: `명진 라마농장의 동물학대 발각`,
+          impacts: { '라마': -0.25 }
+        }
+      },
+      {
+        first: { headline: `핵무기 개발`, impacts: { '방산': 0.15 } },
+        followUp: {
+          headline: `핵무기 개발 사실 트럼프한테 걸려...`,
+          impacts: { '방산': -0.35 }
+        }
+      },
+      {
+        first: { headline: `진짜 은을 사용한 은박지 개발`, impacts: { '은박지': 0.15 } },
+        followUp: {
+          headline: `은박지가 알루미늄으로 만든 모조품 밝혀져...`,
+          impacts: { '은박지': -0.35 }
+        }
+      },
+      {
+        first: { headline: `AI 기술의 발전`, impacts: { 'AI': 0.15 } },
+        followUp: {
+          headline: `AI 할루시네이션의 문제점 대두`,
+          impacts: { 'AI': -0.35}
+        }
+      },
+      {
+        first: { headline: `새로운 종류의 반도체 개발`, impacts: { '반도체': 0.25 } },
+        followUp: {
+          headline: `제 2의 황우석 사태, 반도체 논문 조작 발각`,
+          impacts: { '반도체': -0.45}
+        }
+      },
+      {
+        first: { headline: `강유노의 앨범 리메이크`, impacts: { '엔터테인먼트': 0.15 } },
+        followUp: {
+          headline: `강유노 대선 기간 중 빨간 옷 입어 논란`,
+          impacts: { '엔터테인먼트': -0.25 }
+        }
+      },
+      {
+        first: { headline: `이승현의 로봇 회사, 로봇 대회 주최`, impacts: { '로봇': 0.15 } },
+        followUp: {
+          headline: `로봇 대회에서 뇌물이 오갔다는 사실 발각, 이승현 회장 구속`,
+          impacts: { '로봇': -0.40 }
+        }
+      },
+      {
+        first: { headline: `게임 업계 호황`, impacts: { '게임': 0.10 } },
+        followUp: {
+          headline: `김건유 회사의 게임 젠더 이슈 유발`,
+          impacts: { '게임': -0.35 }
+        }
+      },
+      {
+        first: { headline: `새로운 소화약 개발`, impacts: { '제약': 0.10 } },
+        followUp: {
+          headline: `박지호 회사의 새로 나온 소화약 기름치를 이용한 것으로 알려져.`,
+          impacts: { '제약': -0.25 }
+        }
+      },
+      {
+        first: { headline: `라마 다큐멘터리가 흥행`, impacts: { '라마': 0.10 } },
+        followUp: {
+          headline: `정명진, 라마와 알파카를 구분하지 못한다는 사실이 알려져 충격`,
+          impacts: { '라마': -0.25 }
+        }
+      },
+      {
+        first: { headline: `AI 탑재 자율주행 무기 개발`, impacts: { '방산': 0.15 } },
+        followUp: {
+          headline: `AI무기 북한에 해킹당해...`,
+          impacts: { '방산': -0.30 }
+        }
+      },
+      {
+        first: { headline: `국내 은박지 수요 급증`, impacts: { '은박지': 0.15 } },
+        followUp: {
+          headline: `은박지의 해외 원료 수급이 어려워져...`,
+          impacts: { '은박지': -0.30}
+        }
+      },
+      {
+        first: { headline: `지브리 화풍 그림그리기 유행`, impacts: { 'AI': 0.15 } },
+        followUp: {
+          headline: `지브리 화풍 저작권 논란`,
+          impacts: { 'AI': -0.35}
+        }
+      },
+    ];
+
+    const independentNewsEvents = [
+      {
+        headline: `호르무즈 해협 재봉쇄`,
+        impacts: { '방산': 0.10, all: -0.30 }
+      },
+      {
+        headline: `트럼프의 중국 침공`,
+        impacts: { '방산': 0.30, all: -0.80 }
+      }
+    ];
+
+    const newsOptions = [
+      ...newsChains.map(chain => ({ news: chain.first, followUp: chain.followUp })),
+      ...independentNewsEvents.map(news => ({ news, followUp: null }))
+    ];
+
+    const maxPoints = 120;
+    let running = false;
+    let selectedIndex = 0;
+    const predictions = new Map();
+    const predictionResults = new Map();
+    let roundPredictions = new Map();
+    let roundStartPrices = new Map();
+    let roundEndsAt = 0;
+    let roundTimer = null;
+    const toggleBtn = document.getElementById('toggle');
+    const newsButton = document.getElementById('news-button');
+    const newsOverlay = document.getElementById('news-overlay');
+    const newsHeadline = document.getElementById('news-headline');
+    const newsEffect = document.getElementById('news-effect');
+    const closeNewsButton = document.getElementById('close-news');
+    const stockGrid = document.getElementById('stock-grid');
+    const rankingList = document.getElementById('ranking-list');
+    const roundStatus = document.getElementById('round-status');
+
+    function randomPrice() {
+      return Math.round((10000 + Math.random() * 4000) / 10) * 10;
+    }
+
+    function createStock(name, category) {
+      const price = randomPrice();
+      return {
+        name,
+        category,
+        price,
+        history: []
+      };
+    }
+
+    stocks.forEach(stock => {
+      let price = stock.price;
+
+      for (let index = 0; index < maxPoints; index++) {
+        price = Math.max(10000, Math.round(price * (1 + randomMoveRate()) / 10) * 10);
+        stock.history.push(price);
+      }
+
+      stock.price = stock.history[stock.history.length - 1];
+    });
+
+    function randomMoveRate() {
+      const direction = Math.random() < 0.5 ? -1 : 1;
+      const magnitude = Math.pow(Math.random(), 2.4) * 0.20;
+      return direction * magnitude;
+    }
+
+    function updateStocks() {
+      stocks.forEach(stock => {
+        const previousPrice = stock.price;
+        const moveRate = randomMoveRate();
+
+        // 0.25초마다 이전 움직임과 관계없이 최대 ±20%를 독립적으로 적용합니다.
+        stock.price = Math.max(10000, Math.round(stock.price * (1 + moveRate) / 10) * 10);
+        stock.diff = stock.price - previousPrice;
+        stock.rate = previousPrice ? stock.diff / previousPrice * 100 : 0;
+        stock.history.push(stock.price);
+        if (stock.history.length > maxPoints) stock.history.shift();
+      });
+    }
+
+    function movementInfo(stock) {
+      const diff = stock.diff ?? 0;
+      const rate = stock.rate ?? 0;
+      const className = diff > 0 ? 'up' : diff < 0 ? 'down' : 'same';
+      const sign = diff > 0 ? '+' : '';
+      return {
+        className,
+        text: `${sign}${diff.toLocaleString('ko-KR')} (${sign}${rate.toFixed(2)}%)`
+      };
+    }
+
+    function renderStockGrid() {
+      stockGrid.innerHTML = stocks.map((stock, index) => {
+        const movement = movementInfo(stock);
+
+        return `
+          <article class="stock-panel ${index === selectedIndex ? 'selected' : ''}"
+                   data-stock-index="${index}" tabindex="0">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-name">
+                  <span class="stock-dot ${movement.className}"></span>${index + 1}. ${stock.name}
+                </h2>
+                <div class="panel-category">${stock.category}</div>
+              </div>
+              <div>
+                <div class="panel-price">${stock.price.toLocaleString('ko-KR')}원</div>
+                <div class="panel-change ${movement.className}">${movement.text}</div>
+              </div>
+            </div>
+            <div class="panel-chart-wrap">
+              <canvas class="panel-chart" data-chart-index="${index}"
+                      aria-label="${stock.name} 주식의 실시간 그래프"></canvas>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      stockGrid.querySelectorAll('[data-chart-index]').forEach(canvas => {
+        const stockIndex = Number(canvas.dataset.chartIndex);
+        drawStockChart(canvas, stocks[stockIndex]);
+      });
+    }
+
+    function drawStockChart(canvas, stock) {
+      const context = canvas.getContext('2d');
+      const rect = canvas.getBoundingClientRect();
+      const ratio = window.devicePixelRatio || 1;
+      const width = rect.width || 300;
+      const height = rect.height || 170;
+
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+      const padding = { top: 10, right: 8, bottom: 22, left: 48 };
+      const chartWidth = width - padding.left - padding.right;
+      const chartHeight = height - padding.top - padding.bottom;
+      const rawMin = Math.min(...stock.history);
+      const rawMax = Math.max(...stock.history);
+      const gap = Math.max(100, (rawMax - rawMin) * 0.15);
+      const minValue = rawMin - gap;
+      const maxValue = rawMax + gap;
+      const valueRange = Math.max(maxValue - minValue, 1);
+
+      context.clearRect(0, 0, width, height);
+      context.font = '10px "맑은 고딕", sans-serif';
+      context.lineWidth = 1;
+
+      for (let lineIndex = 0; lineIndex <= 3; lineIndex++) {
+        const y = padding.top + chartHeight * lineIndex / 3;
+        const value = maxValue - valueRange * lineIndex / 3;
+
+        context.strokeStyle = '#26313d';
+        context.beginPath();
+        context.moveTo(padding.left, y);
+        context.lineTo(width - padding.right, y);
+        context.stroke();
+
+        context.fillStyle = '#94a3b3';
+        context.textAlign = 'right';
+        context.textBaseline = 'middle';
+        context.fillText(Math.round(value).toLocaleString('ko-KR'), padding.left - 5, y);
+      }
+
+      context.lineWidth = 2;
+      context.lineJoin = 'round';
+      context.lineCap = 'round';
+
+      for (let pointIndex = 1; pointIndex < stock.history.length; pointIndex++) {
+        const previousPrice = stock.history[pointIndex - 1];
+        const currentPrice = stock.history[pointIndex];
+        const denominator = Math.max(stock.history.length - 1, 1);
+        const previousX = padding.left + chartWidth * (pointIndex - 1) / denominator;
+        const currentX = padding.left + chartWidth * pointIndex / denominator;
+        const previousY = padding.top + (maxValue - previousPrice) / valueRange * chartHeight;
+        const currentY = padding.top + (maxValue - currentPrice) / valueRange * chartHeight;
+
+        context.strokeStyle = currentPrice > previousPrice
+          ? '#d93025'
+          : currentPrice < previousPrice ? '#1967d2' : '#777';
+        context.beginPath();
+        context.moveTo(previousX, previousY);
+        context.lineTo(currentX, currentY);
+        context.stroke();
+      }
+
+      context.fillStyle = '#94a3b3';
+      context.textAlign = 'center';
+      context.textBaseline = 'bottom';
+      context.fillText('최근 30초', padding.left + chartWidth / 2, height);
+    }
+
+    function render() {
+      renderStockGrid();
+      rankingList.innerHTML = stocks
+        .map((stock, index) => ({ stock, index }))
+        .sort((a, b) => b.stock.price - a.stock.price || a.index - b.index)
+        .map(({ stock }) => {
+          const prediction = predictions.get(stock.name);
+          const result = predictionResults.get(stock.name);
+          const resultText = result ? (result.correct ? '정답' : '오답') : '';
+          const resultClass = result ? (result.correct ? 'correct' : 'wrong') : '';
+
+          return `
+            <li>
+              <div class="ranking-row">
+                <span>${stock.name}</span>
+                <span class="prediction-controls">
+                  <button class="prediction-button up ${prediction === 'up' ? 'active' : ''}"
+                          type="button" data-prediction-stock="${stock.name}" data-prediction="up"
+                          aria-label="${stock.name} 상승 예측" ${running ? 'disabled' : ''}>▲</button>
+                  <button class="prediction-button down ${prediction === 'down' ? 'active' : ''}"
+                          type="button" data-prediction-stock="${stock.name}" data-prediction="down"
+                          aria-label="${stock.name} 하락 예측" ${running ? 'disabled' : ''}>▼</button>
+                  <span class="prediction-result ${resultClass}">${resultText}</span>
+                </span>
+              </div>
+            </li>
+          `;
+        })
+        .join('');
+
+      if (running) {
+        const secondsLeft = Math.max(1, Math.ceil((roundEndsAt - Date.now()) / 1000));
+        toggleBtn.textContent = `진행 중 ${secondsLeft}초`;
+        toggleBtn.disabled = true;
+        roundStatus.textContent = `${secondsLeft}초 뒤 자동으로 멈추고 결과를 판정합니다.`;
+      } else {
+        toggleBtn.textContent = '플레이';
+        toggleBtn.disabled = false;
+
+        if (predictionResults.size > 0) {
+          const correctCount = [...predictionResults.values()].filter(result => result.correct).length;
+          roundStatus.textContent = `예측 결과: ${correctCount} / ${predictionResults.size} 정답`;
+        } else {
+          roundStatus.textContent = '상승·하락을 예측한 뒤 플레이를 누르세요.';
+        }
+      }
+    }
+
+    function startPredictionRound() {
+      if (running) return;
+
+      if (predictions.size === 0) {
+        roundStatus.textContent = '먼저 한 종목 이상 예측해 주세요.';
+        return;
+      }
+
+      roundPredictions = new Map(predictions);
+      roundStartPrices = new Map(stocks.map(stock => [stock.name, stock.price]));
+      predictionResults.clear();
+      roundEndsAt = Date.now() + 8000;
+      running = true;
+      render();
+
+      clearTimeout(roundTimer);
+      roundTimer = setTimeout(finishPredictionRound, 8000);
+    }
+
+    function finishPredictionRound() {
+      if (!running) return;
+      running = false;
+
+      roundPredictions.forEach((prediction, stockName) => {
+        const stock = stocks.find(item => item.name === stockName);
+        const startPrice = roundStartPrices.get(stockName);
+        if (!stock || startPrice === undefined) return;
+
+        const actualDirection = stock.price > startPrice
+          ? 'up'
+          : stock.price < startPrice ? 'down' : 'same';
+
+        predictionResults.set(stockName, {
+          correct: prediction === actualDirection,
+          actualDirection
+        });
+      });
+
+      render();
+    }
+
+    function selectStock(index) {
+      selectedIndex = (index + stocks.length) % stocks.length;
+      render();
+    }
+
+    let pendingFollowUp = null;
+
+    function showNews(news) {
+      const impactLines = [];
+
+      stocks.forEach(stock => {
+        const previousPrice = stock.price;
+        const impactRate = news.impacts[stock.category] ?? news.impacts.all ?? 0;
+
+        if (impactRate !== 0) {
+          stock.price = Math.max(10000, Math.round(stock.price * (1 + impactRate) / 10) * 10);
+          const direction = impactRate > 0 ? '상승' : '하락';
+          impactLines.push(
+            `${stock.name} (${stock.category}) ${direction} ${Math.abs(impactRate * 100).toFixed(0)}%`
+          );
+        }
+
+        stock.diff = stock.price - previousPrice;
+        stock.rate = previousPrice ? stock.diff / previousPrice * 100 : 0;
+        stock.history.push(stock.price);
+        if (stock.history.length > maxPoints) stock.history.shift();
+      });
+
+      render();
+      newsHeadline.textContent = news.headline;
+      newsEffect.textContent = impactLines.join('\n');
+      newsOverlay.hidden = false;
+      closeNewsButton.focus();
+    }
+
+    function reportNews() {
+      if (pendingFollowUp) {
+        const followUp = pendingFollowUp;
+        pendingFollowUp = null;
+
+        if (Math.random() < 0.60) {
+          showNews(followUp);
+          return;
+        }
+      }
+
+      const option = newsOptions[Math.floor(Math.random() * newsOptions.length)];
+      pendingFollowUp = option.followUp;
+      showNews(option.news);
+    }
+
+    newsButton.addEventListener('click', reportNews);
+    closeNewsButton.addEventListener('click', () => {
+      newsOverlay.hidden = true;
+      newsButton.focus();
+    });
+
+    stockGrid.addEventListener('click', event => {
+      const card = event.target.closest('[data-stock-index]');
+      if (card) selectStock(Number(card.dataset.stockIndex));
+    });
+
+    rankingList.addEventListener('click', event => {
+      const button = event.target.closest('[data-prediction-stock]');
+      if (!button || running) return;
+
+      const stockName = button.dataset.predictionStock;
+      const prediction = button.dataset.prediction;
+
+      if (predictions.get(stockName) === prediction) {
+        predictions.delete(stockName);
+      } else {
+        predictions.set(stockName, prediction);
+      }
+      predictionResults.delete(stockName);
+      render();
+    });
+
+    toggleBtn.addEventListener('click', startPredictionRound);
+
+    document.addEventListener('keydown', event => {
+      if (event.repeat) return;
+
+      if (event.code === 'Space' && newsOverlay.hidden) {
+        event.preventDefault();
+        startPredictionRound();
+        return;
+      }
+
+      if (event.key === 'Enter' && newsOverlay.hidden) {
+        event.preventDefault();
+        reportNews();
+        return;
+      }
+
+      if (event.key === 'ArrowLeft' && newsOverlay.hidden) {
+        event.preventDefault();
+        selectStock(selectedIndex - 1);
+        return;
+      }
+
+      if (event.key === 'ArrowRight' && newsOverlay.hidden) {
+        event.preventDefault();
+        selectStock(selectedIndex + 1);
+      }
+    });
+
+    window.addEventListener('resize', render);
+
+    render();
+    setInterval(() => {
+      if (!running || !newsOverlay.hidden) return;
+      updateStocks();
+      render();
+    }, 250);
+  </script>
+</body>
+</html>
