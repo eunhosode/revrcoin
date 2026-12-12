@@ -26,4 +26,4 @@ https://eunhosode.github.io/revrcoin/
 MIT License
 
 
-made with 강유노, 이승현
+made with 강유노, 이승현(Ajrlsh)
